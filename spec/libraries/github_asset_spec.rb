@@ -90,4 +90,22 @@ RSpec.describe GithubCB::Asset do
       expect(File.read(path)).to eq('cached')
     end
   end
+
+  it 'honours the umask for new files and preserves permissions when replacing an asset' do
+    allow(asset).to receive(:asset_url).and_return(download_url)
+    allow(Net::HTTP).to receive(:Proxy).and_return(double(start: { 'location' => download_url }))
+    allow(URI).to receive(:open).with(download_url).and_yield(StringIO.new('initial'))
+
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, 'example.zip')
+      asset.download(path: path)
+      expect(File.stat(path).mode & 0o777).to eq(0o666 & ~File.umask)
+
+      File.chmod(0o640, path)
+      allow(URI).to receive(:open).with(download_url).and_yield(StringIO.new('replacement'))
+      asset.download(path: path, force: true)
+      expect(File.stat(path).mode & 0o777).to eq(0o640)
+      expect(File.read(path)).to eq('replacement')
+    end
+  end
 end

@@ -102,6 +102,9 @@ module GithubCB
       Tempfile.create('github-asset', directory) do |file|
         file.binmode
         URI.open(res['location']) { |source| IO.copy_stream(source, file) }
+        # Keep the original file mode or honour the process umask on first download.
+        mode = ::File.exist?(options[:path]) ? ::File.stat(options[:path]).mode & 0o777 : 0o666 & ~::File.umask
+        file.chmod(mode)
         file.close
         ::File.rename(file.path, options[:path])
       end
