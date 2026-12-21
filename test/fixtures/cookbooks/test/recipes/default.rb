@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+GithubCB::Asset.prepend(ElixirFixture)
+
 apt_update if platform_family?('debian')
 
 github_asset 'Precompiled.zip' do
