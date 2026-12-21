@@ -2,6 +2,14 @@
 
 This file is used to list changes made in each version of the GitHub cookbook.
 
+## [1.1.19](https://github.com/sous-chefs/github/compare/v1.1.18...v1.1.19) (2026-12-21)
+
+
+### Bug Fixes
+
+* preserve cached asset permissions during atomic downloads ([cce1451](https://github.com/sous-chefs/github/commit/cce1451d12cd7401445ccdb35667ce741893ddb1)), refs [#46](https://github.com/sous-chefs/github/issues/46)
+* refresh cached release assets when force is enabled ([6c85fc7](https://github.com/sous-chefs/github/commit/6c85fc73fbf1108ff756e13414c0c741e25ab393)), refs [#46](https://github.com/sous-chefs/github/issues/46)
+
 ## [1.1.18](https://github.com/sous-chefs/github/compare/v1.1.17...v1.1.18) (2026-11-10)
 
 
