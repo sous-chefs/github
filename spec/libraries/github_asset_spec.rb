@@ -79,4 +79,15 @@ RSpec.describe GithubCB::Asset do
 
     expect(asset.asset_url(user: 'example-user', token: 'example-token')).to eq(download_url)
   end
+
+  it 'keeps the cached asset if a forced refresh fails' do
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, 'example.zip')
+      File.write(path, 'cached')
+      allow(asset).to receive(:asset_url).and_raise(GithubCB::AssetNotFound)
+
+      expect { asset.download(path: path, force: true) }.to raise_error(GithubCB::AssetNotFound)
+      expect(File.read(path)).to eq('cached')
+    end
+  end
 end

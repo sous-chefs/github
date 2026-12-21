@@ -3,6 +3,7 @@
 require 'net/http'
 require 'open-uri'
 require 'uri'
+require 'tempfile'
 require 'fileutils'
 require_relative 'github_errors'
 
@@ -82,11 +83,7 @@ module GithubCB
     # @option options [String] :token
     # @option options [Boolean] :force
     def download(options = {})
-      if options[:force]
-        FileUtils.rm_rf(options[:path])
-      end
-
-      return false if downloaded?(options[:path])
+      return false if !options[:force] && downloaded?(options[:path])
 
       proxy_uri = ENV['https_proxy'] ? URI.parse(ENV['https_proxy']) : URI('')
       proxy_uri = URI.parse(ENV['HTTPS_PROXY']) if ENV['HTTPS_PROXY']
@@ -100,10 +97,14 @@ module GithubCB
         http.request(req)
       end
 
-      FileUtils.mkdir_p(::File.dirname(options[:path]))
-      file = ::File.open(options[:path], 'wb')
-
-      URI.open(res['location']) { |source| IO.copy_stream(source, file) }
+      directory = ::File.dirname(options[:path])
+      FileUtils.mkdir_p(directory)
+      Tempfile.create('github-asset', directory) do |file|
+        file.binmode
+        URI.open(res['location']) { |source| IO.copy_stream(source, file) }
+        file.close
+        ::File.rename(file.path, options[:path])
+      end
       true
     rescue OpenURI::HTTPError => ex
       case ex.message
@@ -112,8 +113,6 @@ module GithubCB
       else
         raise ex
       end
-    ensure
-      file.close unless file.nil?
     end
 
     def downloaded?(path)

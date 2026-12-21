@@ -21,7 +21,7 @@ end
 action :extract do
   do_download
 
-  unless new_resource.force || ::File.exist?(new_resource.extract_to)
+  if new_resource.force || !::File.exist?(new_resource.extract_to)
     converge_by "extracting #{new_resource.file} to #{new_resource.extract_to}" do
       archive_file asset_path do
         destination new_resource.extract_to
@@ -50,7 +50,7 @@ action_class do
       compile_time true
     end
 
-    unless asset.downloaded?(asset_path)
+    if new_resource.force || !asset.downloaded?(asset_path)
       converge_by "downloading #{new_resource.file} to #{asset_path}" do
         asset.download(
           user: new_resource.github_user,
