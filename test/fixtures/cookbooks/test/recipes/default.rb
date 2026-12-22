@@ -9,10 +9,22 @@ github_asset 'Precompiled.zip' do
   release 'v1.12.2'
 end
 
+directory '/tmp/github-assets'
+
+file '/tmp/github-assets/keep' do
+  content 'unrelated file'
+end
+
+file '/tmp/github-assets/delete.zip' do
+  content 'old asset'
+  not_if { ::File.exist?('/tmp/github-assets/downloads/elixir.zip') }
+end
+
 github_asset 'Precompiled.zip-delete' do
   file 'Precompiled.zip'
   repo 'elixir-lang/elixir'
   release 'v1.12.1'
+  path '/tmp/github-assets/delete.zip'
   action :delete
 end
 
@@ -20,6 +32,7 @@ github_asset 'Precompiled.zip-extract' do
   file 'Precompiled.zip'
   repo 'elixir-lang/elixir'
   release 'v1.13.0'
+  path '/tmp/github-assets/downloads/elixir.zip'
   extract_to '/tmp/extract'
   action :extract
 end

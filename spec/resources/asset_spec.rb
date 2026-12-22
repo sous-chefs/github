@@ -25,6 +25,40 @@ describe 'github_asset' do
     end
   end
 
+  context 'with a custom path' do
+    recipe do
+      github_asset 'example.zip' do
+        repo 'example/project'
+        release 'v1'
+        path '/opt/releases/app-v1.zip'
+        extract_to '/opt/example'
+        action :extract
+      end
+    end
+
+    it 'checks, downloads and extracts the same local file' do
+      expect_any_instance_of(GithubCB::Asset).to receive(:downloaded?).with('/opt/releases/app-v1.zip').and_return(false)
+      expect_any_instance_of(GithubCB::Asset).to receive(:download).with(hash_including(path: '/opt/releases/app-v1.zip'))
+      expect(chef_run).to extract_archive_file('/opt/releases/app-v1.zip')
+    end
+  end
+
+  context 'when deleting a custom download' do
+    recipe do
+      github_asset 'example.zip' do
+        repo 'example/project'
+        release 'v1'
+        path '/opt/releases/app-v1.zip'
+        action :delete
+      end
+    end
+
+    it 'leaves the parent directory intact' do
+      expect(chef_run).to delete_file('/opt/releases/app-v1.zip')
+      expect(chef_run).not_to delete_directory('/opt/releases')
+    end
+  end
+
   context 'with force enabled' do
     recipe do
       github_asset 'example.zip' do

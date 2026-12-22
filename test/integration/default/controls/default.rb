@@ -5,7 +5,8 @@ cache_dir = inspec.file('/opt/kitchen').exist? ? '/opt/kitchen/cache' : '/tmp/ki
 control 'github-cookbook' do
   [
     "#{cache_dir}/github_assets/elixir-lang/elixir/v1.12.2/Precompiled.zip",
-    "#{cache_dir}/github_assets/elixir-lang/elixir/v1.13.0/Precompiled.zip",
+    '/tmp/github-assets/downloads/elixir.zip',
+    '/tmp/github-assets/keep',
     "#{cache_dir}/github_deploy/archives/elixir-master.tar.gz",
     "#{cache_dir}/github_deploy/archives/elixir-v1.12.tar.gz",
     '/tmp/test/elixir-main/README.md',
@@ -19,7 +20,7 @@ control 'github-cookbook' do
   end
 
   [
-    "#{cache_dir}/github_assets/elixir-lang/elixir/v1.12.1/Precompiled.zip",
+    '/tmp/github-assets/delete.zip',
     "#{cache_dir}/github_deploy/archives/elixir-delete.tar.gz",
   ].each do |f|
     describe file f do
