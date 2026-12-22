@@ -59,6 +59,36 @@ describe 'github_asset' do
     end
   end
 
+  context 'with a branch instead of a release' do
+    recipe do
+      github_asset 'dist/app.zip' do
+        repo 'example/project'
+        ref lazy { node.run_state.fetch(:asset_ref) }
+      end
+      node.run_state[:asset_ref] = 'feature/new-build'
+    end
+
+    it 'downloads into the repository file cache' do
+      allow_any_instance_of(GithubCB::Asset).to receive(:downloaded?).and_return(false)
+      expect_any_instance_of(GithubCB::Asset).to receive(:download).with(hash_including(path: %r{/github_files/[a-f0-9]{64}/app.zip$}))
+      chef_run
+    end
+  end
+
+  context 'with both a ref and a release' do
+    recipe do
+      github_asset 'example.zip' do
+        repo 'example/project'
+        release 'v1'
+        ref 'main'
+      end
+    end
+
+    it 'rejects ambiguous sources' do
+      expect { chef_run }.to raise_error(ArgumentError, /exactly one of release or ref/)
+    end
+  end
+
   context 'with force enabled' do
     recipe do
       github_asset 'example.zip' do

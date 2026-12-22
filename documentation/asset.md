@@ -18,7 +18,8 @@ Downloads an asset from a Github repository
 | -------------- | --------------- | ------------- | ---------------------------------------- |
 | `file`         | String          | Resource name | File name of the asset                   |
 | `path`         | String          | Asset cache   | Full local file path for the download    |
-| `release`      | String          |               | Release name of the asset (required)     |
+| `release`      | String          |               | Release tag (required unless using ref)  |
+| `ref`          | String          |               | Repository branch or commit SHA          |
 | `repo`         | String          |               | Repository org and name                  |
 | `github_user`  | String          |               | Github user for authentication           |
 | `github_token` | String          |               | Github token for authentication          |
@@ -35,6 +36,28 @@ each release if you keep multiple versions.
 
 The `:extract` action reads the archive from this path. The `:delete` action
 removes only the downloaded file, preserving the directory and other assets.
+
+## Files from a branch or commit
+
+Supply exactly one of `release` and `ref`. Use `ref` for files committed to the
+repository, including archives. Specify the repository-relative path in `file`
+or as the resource name. Directories and generated release assets are not
+repository files. The token needs read access to repository contents for
+private files.
+
+Without an explicit `path`, repository files use a separate `github_files`
+cache keyed by repository, ref and file name. Branch names can contain
+slashes. Pin a commit SHA for repeatable downloads or set `force true` to
+refresh a cached file when a branch moves.
+
+```ruby
+github_asset 'builds/example.zip' do
+  repo 'example/project'
+  ref 'feature/new-build'
+  path '/var/cache/releases/example.zip'
+  force true
+end
+```
 
 ## Examples
 
