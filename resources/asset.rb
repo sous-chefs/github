@@ -6,7 +6,8 @@ default_action :download
 
 property :file, String, name_property: true
 property :path, String
-property :release, String, required: true
+property :release, String
+property :ref, String
 property :repo, String, required: true
 property :github_user, String
 property :github_token, String
@@ -35,13 +36,22 @@ action :extract do
 end
 
 action :delete do
+  validate_source!
+
   file asset_path do
     action :delete
   end
 end
 
 action_class do
+  def validate_source!
+    sources = [new_resource.release, new_resource.ref].compact
+    raise ArgumentError, 'Specify exactly one of release or ref' unless sources.one? && !sources.first.empty?
+  end
+
   def do_download
+    validate_source!
+
     chef_gem 'octokit' do
       compile_time true
     end
@@ -59,10 +69,10 @@ action_class do
   end
 
   def asset
-    GithubCB::Asset.new(new_resource.repo, name: new_resource.file, release: new_resource.release)
+    GithubCB::Asset.new(new_resource.repo, name: new_resource.file, release: new_resource.release, ref: new_resource.ref)
   end
 
   def asset_path
-    new_resource.path || GithubCB::Asset.asset_path(new_resource.repo, new_resource.release, new_resource.file)
+    new_resource.path || asset.path
   end
 end

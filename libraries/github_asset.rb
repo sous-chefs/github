@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'net/http'
 require 'open-uri'
 require 'uri'
@@ -43,20 +44,36 @@ module GithubCB
       @fqrn                = fqrn
       @organization, @repo = fqrn.split('/')
       @tag_name            = options[:release]
+      @ref                 = options[:ref]
       @name                = options[:name]
       @host                = options[:host] ||= self.class.default_host
+      return unless @ref
+
+      raise ArgumentError, 'Expected owner/repository' unless fqrn.match?(%r{\A[\w.-]+/[\w.-]+\z}) && (fqrn.split('/') & %w(. ..)).empty?
+      raise ArgumentError, 'Expected a relative repository file' if name.empty? || name.include?('\\') || (name.split('/', -1) & ['', '.', '..']).any?
     end
 
-    def asset_url(options)
+    def path
+      return self.class.asset_path(fqrn, tag_name, name) unless @ref
+
+      key = Digest::SHA256.hexdigest([fqrn, @ref, name].join("\0"))
+      ::File.join(Chef::Config[:file_cache_path], 'github_files', key, ::File.basename(name))
+    end
+
+    def client_for(options)
       require 'octokit'
 
       # Some embedded Ruby runtimes expose Yajl without Sawyer's dump/load API.
-      client = Octokit::Client.new(
+      Octokit::Client.new(
         login: options[:user] || false,
         access_token: options[:token] || false,
         connection_options: Octokit.connection_options.dup
       ).extend(JsonSerialization)
+    end
+    private :client_for
 
+    def asset_url(options)
+      client = client_for(options)
       page = 1
       release = nil
       loop do
@@ -85,23 +102,13 @@ module GithubCB
     def download(options = {})
       return false if !options[:force] && downloaded?(options[:path])
 
-      proxy_uri = ENV['https_proxy'] ? URI.parse(ENV['https_proxy']) : URI('')
-      proxy_uri = URI.parse(ENV['HTTPS_PROXY']) if ENV['HTTPS_PROXY']
-      p_user, p_pass = proxy_uri.userinfo.split(':') if proxy_uri.userinfo
-      uri = URI(asset_url(options))
-      res = Net::HTTP::Proxy(proxy_uri.host, proxy_uri.port, p_user, p_pass).start(uri.hostname, uri.port, use_ssl: true) do |http|
-        req                  = Net::HTTP::Get.new(uri.to_s)
-        req['Authorization'] = "token #{options[:token]}" unless options[:token].nil?
-        req['Accept']        = 'application/octet-stream'
-
-        http.request(req)
-      end
+      location = @ref ? repository_file_url(options) : release_download_url(options)
 
       directory = ::File.dirname(options[:path])
       FileUtils.mkdir_p(directory)
       Tempfile.create('github-asset', directory) do |file|
         file.binmode
-        URI.open(res['location']) { |source| IO.copy_stream(source, file) }
+        URI.open(location) { |source| IO.copy_stream(source, file) }
         # Keep the original file mode or honour the process umask on first download.
         mode = ::File.exist?(options[:path]) ? ::File.stat(options[:path]).mode & 0o777 : 0o666 & ~::File.umask
         file.chmod(mode)
@@ -120,6 +127,38 @@ module GithubCB
 
     def downloaded?(path)
       ::File.exist?(path)
+    end
+
+    private
+
+    def repository_file_url(options)
+      escaped_path = name.split('/').map { |part| URI.encode_www_form_component(part).gsub('+', '%20') }.join('/')
+      file = client_for(options).contents(fqrn, path: escaped_path, ref: @ref)
+      unless file.respond_to?(:download_url) && file.download_url && file.type == 'file'
+        raise GithubCB::AssetNotFound, 'repository file not found'
+      end
+
+      location = URI.parse(file.download_url)
+      raise GithubCB::AssetNotFound, 'expected an HTTPS download URL' unless location.is_a?(URI::HTTPS) && location.host
+
+      file.download_url
+    rescue URI::InvalidURIError
+      raise GithubCB::AssetNotFound, 'expected an HTTPS download URL'
+    end
+
+    def release_download_url(options)
+      proxy_uri = ENV['https_proxy'] ? URI.parse(ENV['https_proxy']) : URI('')
+      proxy_uri = URI.parse(ENV['HTTPS_PROXY']) if ENV['HTTPS_PROXY']
+      p_user, p_pass = proxy_uri.userinfo.split(':') if proxy_uri.userinfo
+      uri = URI(asset_url(options))
+      res = Net::HTTP::Proxy(proxy_uri.host, proxy_uri.port, p_user, p_pass).start(uri.hostname, uri.port, use_ssl: true) do |http|
+        req                  = Net::HTTP::Get.new(uri.to_s)
+        req['Authorization'] = "token #{options[:token]}" unless options[:token].nil?
+        req['Accept']        = 'application/octet-stream'
+
+        http.request(req)
+      end
+      res['location']
     end
   end
 end

@@ -19,6 +19,50 @@ RSpec.describe GithubCB::Asset do
     allow(Octokit::Client).to receive(:new).and_return(client)
   end
 
+  ['feature/new-build', '7ef8ebf497d8857a0b96efb64134348e697824b3'].each do |ref|
+    it "downloads a repository file at #{ref} without a release" do
+      file = described_class.new(repository, ref: ref, name: 'dist/my app#.zip')
+      expect(client).to receive(:contents).with(repository, path: 'dist/my%20app%23.zip', ref: ref)
+                                          .and_return(double(type: 'file', download_url: download_url))
+      allow(URI).to receive(:open).with(download_url).and_yield(StringIO.new('archive'))
+      Dir.mktmpdir do |directory|
+        path = File.join(directory, 'app.zip')
+        file.download(path: path)
+        expect(File.read(path)).to eq('archive')
+        expect(file.download(path: path)).to be(false)
+      end
+    end
+  end
+
+  it 'separates branch caches and keeps path separators out of the cache key' do
+    first = described_class.new(repository, ref: 'feature/new', name: 'dist/app.zip')
+    second = described_class.new(repository, ref: 'feature-new', name: 'dist/app.zip')
+    expect(first.path).not_to eq(second.path)
+    expect(first.path).to end_with('/app.zip')
+    expect(first.path).not_to include('feature/new')
+  end
+
+  it 'rejects unsafe repository file paths' do
+    ['../secret', 'dir/../file', '/absolute', 'dir/', 'dir\\file'].each do |name|
+      expect { described_class.new(repository, ref: 'main', name: name) }.to raise_error(ArgumentError)
+    end
+  end
+
+  it 'rejects local paths, malformed URLs and unencrypted downloads' do
+    file = described_class.new(repository, ref: 'main', name: 'app.zip')
+    expect(URI).not_to receive(:open)
+    ['/tmp/file', 'https://bad host', 'http://example.com/file'].each do |url|
+      allow(client).to receive(:contents).and_return(double(type: 'file', download_url: url))
+      expect { file.download(path: file.path) }.to raise_error(GithubCB::AssetNotFound, /HTTPS/)
+    end
+  end
+
+  it 'rejects directory listings' do
+    file = described_class.new(repository, ref: 'main', name: 'dist')
+    allow(client).to receive(:contents).and_return([])
+    expect { file.download(path: file.path) }.to raise_error(GithubCB::AssetNotFound)
+  end
+
   it 'returns a matching first-page asset without requesting more pages' do
     expect(Octokit::Client).to receive(:new).with(hash_including(login: 'example-user', access_token: 'example-token')).and_return(client)
     expect(client).to receive(:releases).with(repository, per_page: 100, page: 1).once.and_return([release])
