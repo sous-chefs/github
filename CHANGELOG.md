@@ -2,6 +2,14 @@
 
 This file is used to list changes made in each version of the GitHub cookbook.
 
+## [1.2.0](https://github.com/sous-chefs/github/compare/v1.1.19...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* download repository files by branch or commit with github_asset ([#73](https://github.com/sous-chefs/github/issues/73)) ([731cf10](https://github.com/sous-chefs/github/commit/731cf103e8d157a52b1fec28606fa1c90e964bac))
+* support custom download paths for github_asset ([#72](https://github.com/sous-chefs/github/issues/72)) ([6e87856](https://github.com/sous-chefs/github/commit/6e8785627d4dad447e3dab216d5852892c09f436))
+
 ## [1.1.19](https://github.com/sous-chefs/github/compare/v1.1.18...v1.1.19) (2026-12-21)
 
 
