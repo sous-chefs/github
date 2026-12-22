@@ -5,6 +5,7 @@ unified_mode true
 default_action :download
 
 property :file, String, name_property: true
+property :path, String
 property :release, String, required: true
 property :repo, String, required: true
 property :github_user, String
@@ -37,11 +38,6 @@ action :delete do
   file asset_path do
     action :delete
   end
-
-  directory ::File.dirname(asset_path) do
-    recursive true
-    action :delete
-  end
 end
 
 action_class do
@@ -67,6 +63,6 @@ action_class do
   end
 
   def asset_path
-    GithubCB::Asset.asset_path(new_resource.repo, new_resource.release, new_resource.file)
+    new_resource.path || GithubCB::Asset.asset_path(new_resource.repo, new_resource.release, new_resource.file)
   end
 end
